@@ -49,7 +49,7 @@ const sse = res => { res.writeHead(200, { 'Content-Type': 'text/event-stream', '
 const FILES = { '/style.css': 'style.css', '/staff': 'staff.html', '/qr': 'qr.html' };
 const MIME = { '.css': 'text/css', '.html': 'text/html; charset=utf-8' };
 function file(res, name) {
-  fs.readFile(path.join(__dirname, 'public', name), (e, d) => {
+  fs.readFile(path.join(__dirname,  name), (e, d) => {
     if (e) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(name)], 'Cache-Control': 'no-cache' }); res.end(d);
   });
