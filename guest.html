@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Call your server</title><link rel="stylesheet" href="/style.css"></head>
+<body><main>
+<h1 id="h"></h1><p class="sub">Tap a button and your server will be right over.</p>
+<div class="btns" id="btns"></div>
+<div class="sheet" id="sheet"><div class="status" style="margin:0 0 4px">What do you need?</div></div>
+<div class="led"><span class="dot" id="led"></span><span id="ledtxt">Ready</span></div>
+<div class="status" id="mine"></div>
+</main><div id="toast"></div>
+<script>
+const TYPES={server:{l:"Call server",ic:"🔔",s:"Need help",c:"srv"},check:{l:"Check please",ic:"🧾",s:"Ready to pay",c:"chk"},refill:{l:"Refill",ic:"🥤",s:"Drinks & water",c:"ref"},other:{l:"Other",ic:"✋",s:"Something else",c:"oth"}};
+const OTHER=["Napkins / utensils","To-go boxes","Menu or allergy question","Something else"];
+const n=+location.pathname.split('/').pop(),k=new URLSearchParams(location.search).get('k')||'';
+const $=id=>document.getElementById(id);let reqs=[],first=true;
+$('h').textContent='Table '+n;
+function toast(m){const t=$('toast');t.textContent=m;t.className='show';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',2200)}
+function render(){
+  $('btns').innerHTML=Object.keys(TYPES).map(x=>{const T=TYPES[x],on=reqs.some(r=>r.type===x);
+    return `<button class="big ${T.c}${on?' on':''}" data-k="${x}"><span class="ic">${T.ic}</span>${T.l}<small>${on?'Requested':T.s}</small></button>`}).join('');
+  const nw=reqs.some(r=>r.status==='new');
+  $('led').className='dot '+(nw?'new':reqs.length?'ack':'');
+  $('ledtxt').textContent=nw?'Request sent':reqs.length?'Your server is on the way':'Ready';
+  $('mine').innerHTML=reqs.map(r=>`<span class="chip">${TYPES[r.type].l}${r.detail?': '+r.detail:''}${r.status==='ack'?' ✓ on the way':` <i data-x="${r.id}" title="Cancel">✕</i>`}</span>`).join('');
+}
+async function post(path,b){
+  try{const r=await fetch(`/api/table/${n}${path}?k=${encodeURIComponent(k)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+  catch(e){toast(e.message);return null}}
+function press(type,detail){
+  if(type==='other'&&!detail){$('sheet').classList.toggle('open');return}
+  $('sheet').classList.remove('open');
+  post('/request',{type,detail}).then(j=>{if(j)toast(j.duplicate?'Already requested, hang tight':'Sent! A server will be right over')})}
+$('btns').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)};
+$('sheet').innerHTML+=OTHER.map(o=>`<button data-o="${o}">${o}</button>`).join('');
+$('sheet').onclick=e=>{const b=e.target.closest('button');if(b)press('other',b.dataset.o)};
+$('mine').onclick=e=>{const x=e.target.dataset.x;if(x)post('/cancel',{id:x}).then(()=>toast('Request cancelled'))};
+function diff(o,nw){o.forEach(r=>{const m=nw.find(x=>x.id===r.id);
+  if(!m&&r.status==='ack')toast('Done, thanks for letting us help ✓');
+  else if(m&&r.status==='new'&&m.status==='ack')toast('Your server is on the way')})}
+const es=new EventSource(`/api/table/${n}/stream?k=${encodeURIComponent(k)}`);
+es.onmessage=e=>{const nw=JSON.parse(e.data);if(!first)diff(reqs,nw);first=false;reqs=nw;render()};
+es.onerror=()=>{if(es.readyState===2){$('ledtxt').textContent='This code is not valid. Please ask your server.'}else{$('ledtxt').textContent='Reconnecting…'}};
+render();
+</script></body></html>

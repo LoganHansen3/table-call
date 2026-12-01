@@ -1,0 +1,8 @@
+{
+  "name": "table-call",
+  "version": "1.0.0",
+  "description": "Live table call buttons for restaurants: guests scan a QR code, staff see requests instantly.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

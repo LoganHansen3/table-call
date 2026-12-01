@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Server station</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="wide">
+<h1>Server station <span class="pill" id="conn"></span></h1>
+<div id="login" style="display:none"><p class="sub">Enter the staff PIN.</p>
+<form class="login" id="f"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN"><button class="ghost" type="submit">Sign in</button></form><div class="status" id="err"></div></div>
+<div id="app" style="display:none"><p class="sub">Tap "On my way" so the guest sees you're coming. "Done" clears it on their phone.
+<label style="float:right"><input type="checkbox" id="snd" checked> Sound</label></p><div id="queue"></div></div>
+</main><div id="toast"></div>
+<script>
+const TYPES={server:{l:"Call server",ic:"🔔",c:"srv"},check:{l:"Check please",ic:"🧾",c:"chk"},refill:{l:"Refill",ic:"🥤",c:"ref"},other:{l:"Other",ic:"✋",c:"oth"}};
+const $=id=>document.getElementById(id);let reqs=[],seen=new Set(),first=true,ctx;
+function beep(){try{ctx=ctx||new AudioContext();const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(ctx.currentTime+.18)}catch(e){}}
+function render(){
+  const q=[...reqs].sort((a,b)=>(b.type==='check')-(a.type==='check')||a.t-b.t);
+  $('queue').innerHTML=q.length?q.map(r=>{const T=TYPES[r.type],s=Math.max(0,Math.floor((Date.now()-r.t)/1000)),late=s>180&&r.status==='new';
+    return `<div class="req ${T.c}${late?' late':''}"><div><b>Table ${r.table}</b> · ${T.ic} ${T.l}${r.detail?' — '+r.detail:''}<div class="t">${Math.floor(s/60)}:${('0'+s%60).slice(-2)}${r.status==='ack'?' · acknowledged':''}</div></div><div>${r.status==='new'?`<button class="go" data-a="${r.id}">On my way</button>`:''}<button data-d="${r.id}">Done</button></div></div>`}).join(''):'<div class="empty">All tables are taken care of 🎉</div>'}
+async function act(p,id){await fetch('/api/staff/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})}
+$('queue').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a)act('ack',b.dataset.a);if(b.dataset.d)act('done',b.dataset.d)};
+function start(){$('login').style.display='none';$('app').style.display='block';
+  const es=new EventSource('/api/staff/stream');
+  es.onopen=()=>{$('conn').textContent='● live';$('conn').style.color='var(--chk)'};
+  es.onmessage=e=>{const nw=JSON.parse(e.data);
+    if(!first&&$('snd').checked&&nw.some(r=>!seen.has(r.id)&&r.status==='new'))beep();
+    nw.forEach(r=>seen.add(r.id));first=false;reqs=nw;render()};
+  es.onerror=()=>{$('conn').textContent='○ reconnecting…';$('conn').style.color='var(--late)';if(es.readyState===2)location.reload()};
+  setInterval(render,1000)}
+$('f').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin').value})});
+  if(r.ok)start();else $('err').textContent=(await r.json().catch(()=>({}))).error||'Error'};
+fetch('/api/staff/me').then(r=>r.ok?start():($('login').style.display='block'));
+</script></body></html>

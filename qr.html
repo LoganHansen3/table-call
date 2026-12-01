@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Table QR codes</title><link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<body><main class="wide">
+<div class="noprint"><h1>Table QR codes</h1><p class="sub">Print this page and cut out one code per table. Each code is unique to its table. <button class="ghost" onclick="print()">Print</button> <a class="ghost" href="/staff" style="text-decoration:none">Back to station</a></p>
+<div id="login" style="display:none"><form class="login" id="f"><input id="pin" type="password" inputmode="numeric" placeholder="Staff PIN"><button class="ghost" type="submit">Sign in</button></form></div></div>
+<div class="qrgrid" id="grid"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){const r=await fetch('/api/staff/qrlinks');if(!r.ok){$('login').style.display='block';return}
+  $('login').style.display='none';const links=await r.json();$('grid').innerHTML='';
+  links.forEach(l=>{const c=document.createElement('div');c.className='qrcard';c.innerHTML=`<b>Table ${l.table}</b><div class="q"></div><small>Scan to call your server</small>`;
+    $('grid').appendChild(c);new QRCode(c.querySelector('.q'),{text:l.url,width:150,height:150,correctLevel:QRCode.CorrectLevel.M})})}
+$('f').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin').value})});if(r.ok)load()};
+load();
+</script></body></html>
